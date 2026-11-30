@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.xuanzhuan.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.xuanzhuan.app"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    signingConfigs {
+        // 与「时间计划」「随手记」共用同一签名证书，装机和备份更省心
+        stable {
+            storeFile rootProject.file("keystore/xuanzhuan.p12")
+            storeType "PKCS12"
+            storePassword System.getenv("KS_PASS") ?: "shijianjihua2026"
+            keyAlias System.getenv("KS_ALIAS") ?: "shijianjihua"
+            keyPassword System.getenv("KS_PASS") ?: "shijianjihua2026"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.stable
+        }
+        release {
+            signingConfig signingConfigs.stable
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+}
