@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#2563eb">
+<title>转盘</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --primary:#2563eb;
+  --primary-d:#1d4ed8;
+  --bg:#f4f5f8;
+  --card:#ffffff;
+  --text:#1b1f27;
+  --sub:#78808f;
+  --line:rgba(16,24,40,.09);
+  --chip:#ffffff;
+  --danger:#e5484d;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#12141a;
+    --card:#1b1f27;
+    --text:#edf0f5;
+    --sub:#8f98a8;
+    --line:rgba(255,255,255,.10);
+    --chip:#242933;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;margin:0;}
+body{
+  display:flex;flex-direction:column;
+  background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+}
+button{font-family:inherit;border:0;background:none;color:inherit;padding:0;cursor:pointer;}
+input{font-family:inherit;}
+
+/* ---------- 顶栏 ---------- */
+.top{
+  flex:0 0 auto;
+  background:var(--primary);
+  color:#fff;
+  display:flex;align-items:center;gap:8px;
+  padding:10px 12px;
+  padding-top:calc(10px + env(safe-area-inset-top));
+}
+.top .title{
+  flex:1;min-width:0;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:17px;font-weight:600;
+}
+.top .title .nm{
+  max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.top .title .chev{font-size:12px;opacity:.8;margin-top:2px;}
+.top .tb{
+  width:38px;height:38px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:19px;line-height:1;
+  background:rgba(255,255,255,.14);
+}
+.top .tb:active{background:rgba(255,255,255,.28);}
+
+/* ---------- 视图容器 ---------- */
+main{flex:1 1 auto;position:relative;min-height:0;}
+.view{
+  position:absolute;inset:0;
+  display:none;flex-direction:column;min-height:0;
+}
+.view.on{display:flex;animation:fade .18s ease;}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+
+/* ---------- 转盘页 ---------- */
+.chips{
+  flex:0 0 auto;
+  display:flex;gap:8px;overflow-x:auto;
+  padding:10px 12px 2px;
+  scrollbar-width:none;
+}
+.chips::-webkit-scrollbar{display:none;}
+.chip{
+  flex:0 0 auto;
+  height:32px;padding:0 14px;border-radius:16px;
+  background:var(--chip);border:.5px solid var(--line);
+  font-size:13px;color:var(--sub);
+  display:flex;align-items:center;
+  max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.chip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:500;}
+.chip.add{width:32px;padding:0;justify-content:center;font-size:18px;}
+
+.stage{
+  flex:1 1 auto;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:6px 14px;
+}
+.wheelWrap{position:relative;}
+#cv{display:block;border-radius:50%;will-change:transform;}
+.pointer{
+  position:absolute;top:-7px;left:50%;transform:translateX(-50%);
+  z-index:3;pointer-events:none;
+  display:block;
+}
+
+.bottom{
+  flex:0 0 auto;
+  padding:6px 20px calc(16px + env(safe-area-inset-bottom));
+}
+.hint{
+  text-align:center;font-size:13px;color:var(--sub);
+  height:20px;line-height:20px;margin-bottom:10px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.spinBtn{
+  width:100%;height:54px;border-radius:27px;
+  background:var(--primary);color:#fff;
+  font-size:17px;font-weight:600;letter-spacing:.5px;
+  transition:transform .12s ease,background .12s;
+}
+.spinBtn:active{transform:scale(.97);background:var(--primary-d);}
+.spinBtn[disabled]{opacity:.55;}
+
+/* ---------- 内页 ---------- */
+.pageHead{
+  flex:0 0 auto;
+  display:flex;align-items:center;gap:8px;
+  padding:12px 14px 6px;
+}
+.pageHead .back{
+  width:36px;height:36px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:24px;line-height:1;color:var(--text);
+  margin-left:-6px;
+}
+.pageHead h2{font-size:17px;font-weight:600;margin:0;flex:1;}
+.pageHead .cnt{font-size:12px;color:var(--sub);}
+.pageSub{padding:0 16px 8px;font-size:12px;color:var(--sub);}
+
+.listWrap{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+  padding:4px 14px 8px;
+  -webkit-overflow-scrolling:touch;
+}
+ul.list{list-style:none;margin:0;padding:0;}
+ul.list li.row{
+  display:flex;align-items:center;gap:10px;
+  background:var(--card);
+  border:.5px solid var(--line);
+  border-radius:12px;
+  padding:11px 12px;
+  margin-bottom:8px;
+}
+ul.list li.row:active{background:var(--bg);}
+.dot{width:14px;height:14px;border-radius:50%;flex:0 0 auto;}
+.oemoji{font-size:17px;width:22px;text-align:center;flex:0 0 auto;}
+.otext{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.del{
+  width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:19px;color:var(--sub);flex:0 0 auto;
+}
+.del:active{background:var(--bg);color:var(--danger);}
+.empty{
+  text-align:center;color:var(--sub);font-size:13px;
+  padding:40px 10px;
+}
+.footBtn{
+  flex:0 0 auto;
+  padding:6px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.addBtn{
+  width:100%;height:48px;border-radius:14px;
+  border:1px dashed var(--line);
+  color:var(--primary);font-size:15px;font-weight:500;
+  background:transparent;
+}
+.addBtn:active{background:var(--card);}
+
+/* 转盘列表 */
+.wmark{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);flex:0 0 auto;}
+.wmark.on{background:var(--primary);border-color:var(--primary);}
+.wname{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.wcnt{font-size:12px;color:var(--sub);flex:0 0 auto;}
+.wedit{
+  width:32px;height:32px;border-radius:8px;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:var(--sub);
+}
+.wedit:active{background:var(--bg);}
+.bakRow{
+  display:flex;gap:10px;padding:4px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.bakRow button{
+  flex:1;height:44px;border-radius:12px;
+  border:.5px solid var(--line);background:var(--card);
+  font-size:14px;color:var(--text);
+}
+.bakRow button:active{background:var(--bg);}
+
+/* ---------- 弹层 ---------- */
+.mask{
+  position:fixed;inset:0;z-index:60;
+  background:rgba(8,12,20,.45);
+  display:none;align-items:flex-end;
+}
+.mask.on{display:flex;animation:fade .16s ease;}
+.sheet{
+  width:100%;
+  background:var(--card);
+  border-radius:20px 20px 0 0;
+  padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+  max-height:90vh;overflow-y:auto;
+  animation:up .22s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+.shTitle{font-size:17px;font-weight:600;text-align:center;margin-bottom:4px;}
+.shSub{font-size:12px;color:var(--sub);text-align:center;margin-bottom:14px;}
+.shLabel{font-size:12px;color:var(--sub);margin:14px 0 8px;}
+.ipt{
+  width:100%;height:48px;border-radius:12px;
+  border:.5px solid var(--line);background:var(--bg);
+  color:var(--text);font-size:16px;padding:0 14px;
+  outline:none;
+}
+.ipt:focus{border-color:var(--primary);}
+.shRow{display:flex;gap:10px;margin-top:18px;}
+.shRow button{
+  flex:1;height:48px;border-radius:14px;font-size:15px;font-weight:500;
+}
+.btnGhost{background:var(--bg);color:var(--text);}
+.btnPrimary{background:var(--primary);color:#fff;}
+.btnDanger{background:rgba(229,72,77,.12);color:var(--danger);}
+.btnPrimary:active{background:var(--primary-d);}
+
+/* 结果 */
+.res{text-align:center;padding:8px 0 4px;}
+.resEmoji{font-size:54px;line-height:1.15;}
+.resText{font-size:26px;font-weight:600;margin-top:6px;word-break:break-all;}
+.resSub{font-size:13px;color:var(--sub);margin-top:8px;}
+
+/* emoji 网格 */
+.emojiGrid{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:6px;
+  max-height:168px;overflow-y:auto;
+}
+.emojiGrid button{
+  height:42px;border-radius:10px;font-size:21px;
+  border:.5px solid transparent;
+  display:flex;align-items:center;justify-content:center;
+}
+.emojiGrid button.on{background:rgba(37,99,235,.12);border-color:var(--primary);}
+.emojiGrid button.none{font-size:12px;color:var(--sub);}
+
+/* 颜色 */
+.colorRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.cdot{
+  width:32px;height:32px;border-radius:50%;
+  border:0;flex:0 0 auto;
+}
+.cdot.on{outline:2px solid var(--text);outline-offset:2px;}
+.cst{
+  width:32px;height:32px;border-radius:50%;overflow:hidden;
+  border:.5px solid var(--line);position:relative;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:var(--sub);
+}
+.cst input{
+  position:absolute;inset:-8px;width:60px;height:60px;
+  opacity:0;
+}
+
+/* toast */
+#toast{
+  position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(8px);
+  background:rgba(20,24,34,.92);color:#fff;
+  font-size:13px;padding:10px 18px;border-radius:20px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+  z-index:90;max-width:80vw;text-align:center;
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button class="tb" id="btnWheels" aria-label="切换转盘">☰</button>
+  <div class="title" id="topTitle">
+    <span class="nm" id="topName">转盘</span>
+    <span class="chev">▾</span>
+  </div>
+  <button class="tb" id="btnOpts" aria-label="选项管理">⚙</button>
+</header>
+
+<main>
+  <!-- 转盘页 -->
+  <section class="view on" id="vWheel">
+    <div class="chips" id="chips"></div>
+    <div class="stage">
+      <div class="wheelWrap" id="wheelWrap">
+        <canvas id="cv"></canvas>
+        <svg class="pointer" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 27 L6 11.4 A9.8 9.8 0 1 1 22 11.4 Z"
+                fill="#e5484d" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="bottom">
+      <div class="hint" id="hint">点下面的按钮，交给运气</div>
+      <button class="spinBtn" id="spinBtn">转一圈</button>
+    </div>
+  </section>
+
+  <!-- 选项管理页 -->
+  <section class="view" id="vOpts">
+    <div class="pageHead">
+      <button class="back" onclick="go('wheel')">‹</button>
+      <h2>选项管理</h2>
+      <span class="cnt" id="optCnt"></span>
+    </div>
+    <div class="pageSub" id="optSub"></div>
+    <div class="listWrap"><ul class="list" id="optList"></ul></div>
+    <div class="footBtn"><button class="addBtn" onclick="openEdit(null)">+ 添加选项</button></div>
+  </section>
+
+  <!-- 转盘列表页 -->
+  <section class="view" id="vWheels">
+    <div class="pageHead">
+      <button class="back" onclick="go('wheel')">‹</button>
+      <h2>我的转盘</h2>
+      <span class="cnt" id="wheelCnt"></span>
+    </div>
+    <div class="pageSub">每个转盘各管一件事，选项互不影响</div>
+    <div class="listWrap"><ul class="list" id="wheelList"></ul></div>
+    <div class="footBtn"><button class="addBtn" onclick="openWheelEdit(null)">+ 新建转盘</button></div>
+    <div class="bakRow">
+      <button onclick="exportBak()">导出备份</button>
+      <button onclick="importBak()">导入备份</button>
+    </div>
+  </section>
+</main>
+
+<div class="mask" id="mask" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   转盘 App —— 全部逻辑
+   数据存在 localStorage 的 'wheel.v1' 里，结构：
+   { activeId, wheels:[ {id,name,last,opts:[{id,text,emoji,color}]} ] }
+   ========================================================= */
+
+var KEY = 'wheel.v1';
+
+/* 调色板：新增选项时按顺序取一个还没被用的颜色 */
+var PALETTE = [
+  '#3b82f6','#f59e0b','#10b981','#8b5cf6',
+  '#ef4444','#06b6d4','#ec4899','#84cc16',
+  '#f97316','#6366f1','#14b8a6','#a855f7',
+  '#eab308','#0ea5e9','#f43f5e','#22c55e'
+];
+
+/* emoji 池 */
+var EMOJIS = [
+  '🍜','🍚','🍔','🍕','🍟','🥗',
+  '🍲','🍣','🍱','🥘','🍞','🥟',
+  '☕','🍰','🚶','🏃','🎮','📖',
+  '🎬','😴','🧹','🛒','💪','🎵',
+  '🎲','⭐','❤️','🔥','✅','🎯'
+];
+
+var S = null;
+var rot = 0;            // 转盘累计旋转角度（度）
+var spinning = false;
+var editing = null;     // 正在编辑的选项 {id,text,emoji,color}
+var DPR = Math.min(window.devicePixelRatio || 1, 3);
+
+var cv, ctx, wheelWrap, size = 300;
+
+/* ---------------- 小工具 ---------------- */
+function nid(){ return Math.random().toString(36).slice(2, 9); }
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function toast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(function(){ t.classList.remove('on'); }, 1600);
+}
+
+/* 根据底色亮度决定文字用黑还是白 */
+function inkOf(hex){
+  var h = String(hex || '#888888').replace('#','');
+  if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r = parseInt(h.substr(0,2),16) || 0,
+      g = parseInt(h.substr(2,2),16) || 0,
+      b = parseInt(h.substr(4,2),16) || 0;
+  var lum = 0.299*r + 0.587*g + 0.114*b;
+  return lum > 155 ? '#1f2430' : '#ffffff';
+}
+
+/* ---------------- 数据读写 ---------------- */
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+}
+
+function freshOpt(text, emoji, idx){
+  return {
+    id: nid(),
+    text: text,
+    emoji: emoji || '',
+    color: PALETTE[idx % PALETTE.length]
+  };
+}
+
+function seedData(){
+  var w = {
+    id: nid(),
+    name: '今天吃什么',
+    last: null,
+    opts: [
+      freshOpt('吃火锅','🍲',0),
+      freshOpt('吃烧烤','🍢',1),
+      freshOpt('吃食堂','🍚',2),
+      freshOpt('点外卖','🍔',3),
+      freshOpt('随便煮面','🍜',4),
+      freshOpt('不吃了','🥗',5)
+    ]
+  };
+  return { activeId: w.id, wheels: [w] };
+}
+
+function load(){
+  try {
+    var raw = localStorage.getItem(KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && d.wheels && d.wheels.length){
+        /* 结构容错：补全缺字段 */
+        d.wheels.forEach(function(w){
+          if(!w.id) w.id = nid();
+          if(!w.name) w.name = '未命名';
+          if(!Array.isArray(w.opts)) w.opts = [];
+          w.opts.forEach(function(o, i){
+            if(!o.id) o.id = nid();
+            if(!o.text) o.text = '选项';
+            if(!o.color) o.color = PALETTE[i % PALETTE.length];
+            if(o.emoji == null) o.emoji = '';
+          });
+        });
+        return d;
+      }
+    }
+  } catch(e){}
+  return seedData();
+}
+
+function curWheel(){
+  for(var i=0;i<S.wheels.length;i++){
+    if(S.wheels[i].id === S.activeId) return S.wheels[i];
+  }
+  S.activeId = S.wheels[0].id;
+  return S.wheels[0];
+}
+
+/* 下一个还没被用过的颜色 */
+function nextColor(w){
+  var used = {};
+  w.opts.forEach(function(o){ used[o.color] = 1; });
+  for(var i=0;i<PALETTE.length;i++){
+    if(!used[PALETTE[i]]) return PALETTE[i];
+  }
+  return PALETTE[w.opts.length % PALETTE.length];
+}
+
+/* ---------------- 转盘绘制 ---------------- */
+function fitWheel(){
+  var stage = document.querySelector('.stage');
+  if(!stage || !stage.clientWidth) return;
+  var w = stage.clientWidth - 26;
+  var h = stage.clientHeight - 8;
+  var d = Math.max(170, Math.min(w, h, 400));
+  wheelWrap.style.width = d + 'px';
+  wheelWrap.style.height = d + 'px';
+  size = Math.round(d);
+
+  cv.style.width = size + 'px';
+  cv.style.height = size + 'px';
+  cv.width = Math.round(size * DPR);
+  cv.height = Math.round(size * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawWheel();
+}
+
+function drawWheel(){
+  var w = curWheel();
+  var opts = w.opts;
+  var cx = size / 2, cy = size / 2;
+  var R = size / 2 - 3;
+
+  ctx.clearRect(0, 0, size, size);
+
+  /* 空转盘：画个灰圆提示 */
+  if(!opts.length){
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(125,133,148,.18)';
+    ctx.fill();
+    ctx.fillStyle = 'rgba(125,133,148,.9)';
+    ctx.font = '14px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('还没有选项', cx, cy - 8);
+    ctx.font = '12px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('点右上角齿轮去添加', cx, cy + 14);
+    return;
+  }
+
+  var n = opts.length;
+  var seg = Math.PI * 2 / n;
+
+  for(var i = 0; i < n; i++){
+    var a0 = -Math.PI / 2 + i * seg;
+    var a1 = a0 + seg;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = opts[i].color || PALETTE[i % PALETTE.length];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = Math.max(1.4, R * 0.014);
+    ctx.stroke();
+  }
+
+  /* 扇区文字：每个字都保持正立，沿圆弧一个个摆开
+     —— 中文如果跟着半径旋转会侧躺，竖着摞也难看，这样最清楚 */
+  /* 选项少时文字往里靠，选项多时往外铺，避免 2、3 项时字贴到盘边 */
+  var spread = Math.min(1, Math.max(0, (n - 2) / 8));
+  var rMid = R * (0.50 + 0.26 * spread);
+  var arcW = seg * rMid;                   // 扇区在文字那一圈的宽度
+  if(arcW > 14){
+    var baseFs = Math.min(16, Math.max(10, R * 0.082));
+    if(n <= 4) baseFs = Math.min(18, baseFs + 2);
+    for(var j = 0; j < n; j++){
+      var mid = -Math.PI / 2 + (j + 0.5) * seg;
+      var label = (opts[j].emoji ? opts[j].emoji + ' ' : '') + opts[j].text;
+      drawArcLabel(cx, cy, rMid, mid, label, baseFs, arcW * 0.94, inkOf(opts[j].color));
+    }
+  }
+
+  /* 中心圆 */
+  var hubR = Math.max(18, R * 0.155);
+  ctx.beginPath();
+  ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(16,24,40,.10)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, hubR * 0.34, 0, Math.PI * 2);
+  ctx.fillStyle = '#2563eb';
+  ctx.fill();
+}
+
+/* 把字符串切成「一个个可单独摆放的字」，emoji 的组合符不能拆开 */
+function splitUnits(s){
+  var arr = Array.from(s), out = [];
+  for(var i = 0; i < arr.length; i++){
+    var c = arr[i];
+    var last = out.length ? out[out.length - 1] : '';
+    if((c === '\uFE0F' || c === '\uFE0E') && last){ out[out.length - 1] = last + c; continue; }
+    if(last && last.charAt(last.length - 1) === '\u200D'){ out[out.length - 1] = last + c; continue; }
+    out.push(c);
+  }
+  return out;
+}
+
+/* 是不是 emoji（用来给足宽度，不然会和后面的字叠在一起） */
+function isEmojiUnit(u){
+  var cp = u.codePointAt(0);
+  return (cp >= 0x1F000 && cp <= 0x1FAFF) ||
+         (cp >= 0x2600 && cp <= 0x27BF) ||
+         (cp >= 0x2B00 && cp <= 0x2BFF) ||
+         (cp >= 0x2190 && cp <= 0x21FF);
+}
+
+/* 把一串字沿圆弧一个个摆开，每个字都保持正立（中文这样最好认） */
+function drawArcLabel(cx, cy, r, mid, label, baseFs, maxArc, fill){
+  var chars = splitUnits(label);
+  if(!chars.length) return;
+
+  var fs = baseFs;
+
+  function setFont(sz){ ctx.font = '600 ' + sz.toFixed(2) + 'px -apple-system,"PingFang SC",sans-serif'; }
+  function widthsOf(arr){
+    return arr.map(function(c){
+      var w = ctx.measureText(c).width;
+      if(isEmojiUnit(c)) w = Math.max(w, fs * 1.2);
+      return w;
+    });
+  }
+  function sumOf(arr){ var s = 0; for(var i=0;i<arr.length;i++) s += arr[i]; return s; }
+
+  setFont(fs);
+  var widths = widthsOf(chars);
+  var total = sumOf(widths);
+
+  /* 太长：先整体缩小 */
+  if(total > maxArc){
+    fs = Math.max(8.5, fs * maxArc / total);
+    setFont(fs);
+    widths = widthsOf(chars);
+    total = sumOf(widths);
+  }
+
+  /* 缩到最小还放不下：截断 + 省略号 */
+  if(total > maxArc){
+    var keep = [], wsum = 0;
+    for(var i2 = 0; i2 < chars.length; i2++){
+      if(wsum + widths[i2] > maxArc * 0.84) break;
+      keep.push(chars[i2]);
+      wsum += widths[i2];
+    }
+    if(!keep.length) keep.push(chars[0]);
+    keep.push('…');
+    chars = keep;
+    widths = widthsOf(chars);
+    total = sumOf(widths);
+  }
+
+  ctx.fillStyle = fill;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  /* 决定往哪边排字：让字从左往右读（竖排时从上往下读），
+     否则左半边、下半边的字会反过来 */
+  var dx = -Math.sin(mid);
+  var forward;
+  if(Math.abs(dx) < 1e-6) forward = Math.cos(mid) > 0;
+  else forward = dx > 0;
+  var step = forward ? 1 : -1;
+
+  var a = mid - step * (total / 2) / r;
+  for(var i3 = 0; i3 < chars.length; i3++){
+    var cw = widths[i3];
+    var ac = a + step * (cw / 2) / r;
+    ctx.fillText(chars[i3], cx + Math.cos(ac) * r, cy + Math.sin(ac) * r);
+    a += step * cw / r;
+  }
+}
+
+/* ---------------- 转动 ---------------- */
+function spin(){
+  if(spinning) return;
+  var w = curWheel();
+  var n = w.opts.length;
+
+  if(n < 2){
+    openSheet(
+      '<div class="shTitle">选项不够</div>' +
+      '<div class="shSub">至少要有 2 个选项才能转起来</div>' +
+      '<div class="shRow"><button class="btnGhost" onclick="closeSheet()">知道了</button>' +
+      '<button class="btnPrimary" onclick="closeSheet();go(\'opts\')">去添加</button></div>'
+    );
+    return;
+  }
+
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+
+  var segDeg = 360 / n;
+  /* 先定结果，再算要转到哪：扇区 i 的中心要停在顶部指针（0°）处 */
+  var idx = Math.floor(Math.random() * n);
+  var jitter = (Math.random() - 0.5) * segDeg * 0.7;
+  var target = -(idx + 0.5) * segDeg + jitter;
+
+  var delta = ((target - rot) % 360 + 360) % 360;
+  delta += 360 * (5 + Math.floor(Math.random() * 2));   // 多转几圈才有感觉
+  rot += delta;
+
+  cv.style.transition = 'transform 4.1s cubic-bezier(.14,.86,.18,1)';
+  cv.style.transform = 'rotate(' + rot + 'deg)';
+
+  var wid = w.id;
+  setTimeout(function(){
+    spinning = false;
+    document.getElementById('spinBtn').disabled = false;
+    if(S.activeId !== wid) return;      /* 中途换盘了，这次结果作废 */
+    if(!w.opts[idx]) return;            /* 选项被改过，索引可能已经不存在 */
+    showResult(w, w.opts[idx]);
+  }, 4180);
+}
+
+/* 结果文字用扇区色，但太浅的颜色要压深一点，白底上才看得清 */
+function accentOf(hex){
+  var h = String(hex || '#2563eb').replace('#', '');
+  if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r = parseInt(h.substr(0,2),16) || 0,
+      g = parseInt(h.substr(2,2),16) || 0,
+      b = parseInt(h.substr(4,2),16) || 0;
+  var k = 1;
+  while((0.299*r + 0.587*g + 0.114*b) * k > 120 && k > 0.42) k -= 0.06;
+  function two(v){ v = Math.max(0, Math.min(255, Math.round(v * k))); return ('0' + v.toString(16)).slice(-2); }
+  return '#' + two(r) + two(g) + two(b);
+}
+
+function showResult(w, opt){
+  w.last = { text: opt.text, emoji: opt.emoji || '', color: opt.color, t: Date.now() };
+  save();
+  renderHint();
+
+  openSheet(
+    '<div class="res">' +
+      (opt.emoji ? '<div class="resEmoji">' + esc(opt.emoji) + '</div>' : '<div style="height:10px"></div>') +
+      '<div class="resText" style="color:' + esc(accentOf(opt.color)) + '">' + esc(opt.text) + '</div>' +
+      '<div class="resSub">转盘说了算，别纠结了</div>' +
+    '</div>' +
+    '<div class="shRow">' +
+      '<button class="btnGhost" onclick="closeSheet()">收下</button>' +
+      '<button class="btnPrimary" onclick="again()">再转一次</button>' +
+    '</div>'
+  );
+}
+
+function again(){
+  closeSheet();
+  setTimeout(spin, 140);
+}
+
+/* ---------------- 渲染 ---------------- */
+function renderTop(){
+  document.getElementById('topName').textContent = curWheel().name;
+}
+
+function renderChips(){
+  var box = document.getElementById('chips');
+  var html = '';
+  S.wheels.forEach(function(w){
+    html += '<button class="chip' + (w.id === S.activeId ? ' on' : '') +
+            '" onclick="switchWheel(\'' + w.id + '\')">' + esc(w.name) + '</button>';
+  });
+  html += '<button class="chip add" onclick="go(\'wheels\')">＋</button>';
+  box.innerHTML = html;
+}
+
+function renderHint(){
+  var w = curWheel();
+  var el = document.getElementById('hint');
+  var still = false;
+  if(w.last){
+    for(var i = 0; i < w.opts.length; i++){
+      if(w.opts[i].text === w.last.text) still = true;
+    }
+  }
+  if(w.last && still){
+    el.textContent = '上次：' + (w.last.emoji ? w.last.emoji + ' ' : '') + w.last.text;
+  } else {
+    if(w.last){ w.last = null; save(); }   /* 选项都删了，旧结果就别留着了 */
+    el.textContent = '点下面的按钮，交给运气';
+  }
+}
+
+function renderOpts(){
+  var w = curWheel();
+  var box = document.getElementById('optList');
+  document.getElementById('optCnt').textContent = w.opts.length + ' 个';
+  document.getElementById('optSub').textContent = '当前转盘：' + w.name + '（点一行可改名、换图标和颜色）';
+
+  if(!w.opts.length){
+    box.innerHTML = '<li class="empty">还没有选项<br>点下面的按钮加一个</li>';
+    return;
+  }
+  var html = '';
+  w.opts.forEach(function(o){
+    html += '<li class="row" onclick="openEdit(\'' + o.id + '\')">' +
+              '<span class="dot" style="background:' + esc(o.color) + '"></span>' +
+              '<span class="oemoji">' + esc(o.emoji || '') + '</span>' +
+              '<span class="otext">' + esc(o.text) + '</span>' +
+              '<button class="del" onclick="event.stopPropagation();askDelete(\'' + o.id + '\')">×</button>' +
+            '</li>';
+  });
+  box.innerHTML = html;
+}
+
+function renderWheels(){
+  var box = document.getElementById('wheelList');
+  document.getElementById('wheelCnt').textContent = S.wheels.length + ' 个';
+  var html = '';
+  S.wheels.forEach(function(w){
+    html += '<li class="row" onclick="switchWheel(\'' + w.id + '\',1)">' +
+              '<span class="wmark' + (w.id === S.activeId ? ' on' : '') + '"></span>' +
+              '<span class="wname">' + esc(w.name) + '</span>' +
+              '<span class="wcnt">' + w.opts.length + ' 项</span>' +
+              '<button class="wedit" onclick="event.stopPropagation();openWheelEdit(\'' + w.id + '\')">⋯</button>' +
+            '</li>';
+  });
+  box.innerHTML = html;
+}
+
+function renderAll(){
+  renderTop();
+  renderChips();
+  renderHint();
+  renderOpts();
+  renderWheels();
+  drawWheel();
+}
+
+/* ---------------- 视图切换 ---------------- */
+function go(name){
+  ['wheel','opts','wheels'].forEach(function(k){
+    var el = document.getElementById('v' + k.charAt(0).toUpperCase() + k.slice(1));
+    if(el) el.classList.toggle('on', k === name);
+  });  if(name === 'wheel') setTimeout(fitWheel, 0);
+  if(name === 'opts') renderOpts();
+  if(name === 'wheels') renderWheels();
+}
+
+function switchWheel(id, back){
+  if(spinning) return;                  /* 转着的时候别换盘 */
+  if(id === S.activeId && back){ go('wheel'); return; }
+  S.activeId = id;
+  save();
+  rot = 0;
+  cv.style.transition = 'none';
+  cv.style.transform = 'rotate(0deg)';
+  renderAll();
+  if(back) go('wheel');
+  setTimeout(fitWheel, 0);
+}
+
+/* ---------------- 弹层 ---------------- */
+function openSheet(html){
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('mask').classList.add('on');
+}
+
+function closeSheet(){
+  document.getElementById('mask').classList.remove('on');
+}
+
+/* ---------------- 选项编辑 ---------------- */
+function openEdit(id){
+  var w = curWheel();
+  if(id){
+    var o = null;
+    for(var i=0;i<w.opts.length;i++) if(w.opts[i].id === id) o = w.opts[i];
+    if(!o) return;
+    editing = { id: id, text: o.text, emoji: o.emoji || '', color: o.color };
+  } else {
+    if(w.opts.length >= 30){ toast('一个转盘最多 30 个选项'); return; }
+    editing = { id: null, text: '', emoji: '', color: nextColor(w) };
+  }
+  drawEditSheet();
+}
+
+function drawEditSheet(){
+  var em = '';
+  EMOJIS.forEach(function(e){
+    em += '<button class="' + (editing.emoji === e ? 'on' : '') +
+          '" data-e="' + e + '" onclick="pickEmoji(\'' + e + '\')">' + e + '</button>';
+  });
+
+  var cl = '';
+  PALETTE.forEach(function(c){
+    cl += '<button class="cdot' + (editing.color === c ? ' on' : '') +
+          '" data-c="' + c + '" style="background:' + c + '" onclick="pickColor(\'' + c + '\')"></button>';
+  });
+
+  openSheet(
+    '<div class="shTitle">' + (editing.id ? '编辑选项' : '新增选项') + '</div>' +
+    '<div class="shSub">' + (editing.id ? '改完记得保存' : '写个你想放进转盘的选项') + '</div>' +
+
+    '<input class="ipt" id="eiText" maxlength="12" placeholder="比如：吃火锅" value="' + esc(editing.text) + '"' +
+    ' oninput="editing.text=this.value">' +
+
+    '<div class="shLabel">选个图标（可不选）</div>' +
+    '<div class="emojiGrid">' +
+      '<button class="none' + (editing.emoji === '' ? ' on' : '') + '" onclick="pickEmoji(\'\')">无</button>' +
+      em +
+    '</div>' +
+
+    '<div class="shLabel">扇区颜色</div>' +
+    '<div class="colorRow">' + cl +
+      '<label class="cst" title="自定义颜色"><span>＋</span>' +
+        '<input type="color" value="' + esc(editing.color) + '" onchange="pickColor(this.value)">' +
+      '</label>' +
+    '</div>' +
+
+    '<div class="shRow">' +
+      '<button class="btnGhost" onclick="closeSheet()">取消</button>' +
+      '<button class="btnPrimary" onclick="saveOpt()">保存</button>' +
+    '</div>' +
+    (editing.id ? '<div class="shRow"><button class="btnDanger" onclick="askDelete(\'' + editing.id + '\')">删除这个选项</button></div>' : '')
+  );
+}
+
+function pickEmoji(e){
+  editing.emoji = e;
+  var bs = document.querySelectorAll('.emojiGrid button');
+  for(var i=0;i<bs.length;i++){
+    var b = bs[i];
+    if(b.classList.contains('none')) b.classList.toggle('on', e === '');
+    else b.classList.toggle('on', b.getAttribute('data-e') === e);
+  }
+}
+
+function pickColor(c){
+  editing.color = c;
+  var bs = document.querySelectorAll('.cdot');
+  for(var i=0;i<bs.length;i++){
+    bs[i].classList.toggle('on', bs[i].getAttribute('data-c') === c);
+  }
+}
+
+function saveOpt(){
+  var t = (editing.text || '').trim();
+  if(!t){ toast('先写点内容吧'); return; }
+
+  var w = curWheel();
+  if(editing.id){
+    for(var i=0;i<w.opts.length;i++){
+      if(w.opts[i].id === editing.id){
+        w.opts[i].text = t;
+        w.opts[i].emoji = editing.emoji;
+        w.opts[i].color = editing.color;
+      }
+    }
+  } else {
+    w.opts.push({ id: nid(), text: t, emoji: editing.emoji, color: editing.color });
+  }
+  save();
+  closeSheet();
+  editing = null;
+  renderAll();
+}
+
+/* ---------------- 删除选项 ---------------- */
+function askDelete(id){
+  var w = curWheel();
+  if(w.opts.length <= 2){
+    toast('至少留 2 个，不然转不起来');
+    return;
+  }
+  var name = '';
+  for(var i=0;i<w.opts.length;i++) if(w.opts[i].id === id) name = w.opts[i].text;
+
+  openSheet(
+    '<div class="shTitle">删除「' + esc(name) + '」？</div>' +
+    '<div class="shSub">删掉就从转盘上消失了</div>' +
+    '<div class="shRow">' +
+      '<button class="btnGhost" onclick="closeSheet()">算了</button>' +
+      '<button class="btnDanger" onclick="doDelete(\'' + id + '\')">删除</button>' +
+    '</div>'
+  );
+}
+
+function doDelete(id){
+  var w = curWheel();
+  var out = [];
+  for(var i=0;i<w.opts.length;i++){
+    if(w.opts[i].id !== id) out.push(w.opts[i]);
+  }
+  w.opts = out;
+  save();
+  closeSheet();
+  editing = null;
+  renderAll();
+}
+
+/* ---------------- 转盘（组）编辑 ---------------- */
+function openWheelEdit(id){
+  var w = null;
+  if(id){
+    for(var i=0;i<S.wheels.length;i++) if(S.wheels[i].id === id) w = S.wheels[i];
+    if(!w) return;
+  }
+  openSheet(
+    '<div class="shTitle">' + (w ? '编辑转盘' : '新建转盘') + '</div>' +
+    '<div class="shSub">' + (w ? '改个名字，或整个删掉' : '比如「今天吃什么」「谁去倒垃圾」') + '</div>' +
+    '<input class="ipt" id="ewName" maxlength="14" placeholder="转盘名字" value="' + esc(w ? w.name : '') + '">' +
+    '<div class="shRow">' +
+      '<button class="btnGhost" onclick="closeSheet()">取消</button>' +
+      '<button class="btnPrimary" onclick="saveWheel(' + (w ? "'" + w.id + "'" : 'null') + ')">' + (w ? '保存' : '创建') + '</button>' +
+    '</div>' +
+    (w ? '<div class="shRow"><button class="btnDanger" onclick="askDeleteWheel(\'' + w.id + '\')">删除这个转盘</button></div>' : '')
+  );
+}
+
+function saveWheel(id){
+  var name = (document.getElementById('ewName').value || '').trim();
+  if(!name){ toast('给转盘起个名字'); return; }
+
+  if(id){
+    for(var i=0;i<S.wheels.length;i++){
+      if(S.wheels[i].id === id) S.wheels[i].name = name;
+    }
+  } else {
+    if(S.wheels.length >= 12){ toast('最多 12 个转盘'); return; }
+    var w = {
+      id: nid(),
+      name: name,
+      last: null,
+      opts: [
+        freshOpt('选项一', '', 0),
+        freshOpt('选项二', '', 1),
+        freshOpt('选项三', '', 2),
+        freshOpt('选项四', '', 3)
+      ]
+    };
+    S.wheels.push(w);
+    S.activeId = w.id;
+    rot = 0;
+    cv.style.transition = 'none';
+    cv.style.transform = 'rotate(0deg)';
+  }
+  save();
+  closeSheet();
+  renderAll();
+  setTimeout(fitWheel, 0);
+}
+
+function askDeleteWheel(id){
+  if(S.wheels.length <= 1){
+    toast('至少留一个转盘');
+    return;
+  }
+  var w = null;
+  for(var i=0;i<S.wheels.length;i++) if(S.wheels[i].id === id) w = S.wheels[i];
+
+  openSheet(
+    '<div class="shTitle">删除「' + esc(w ? w.name : '') + '」？</div>' +
+    '<div class="shSub">这个转盘的选项会一起删掉，删了就找不回来</div>' +
+    '<div class="shRow">' +
+      '<button class="btnGhost" onclick="closeSheet()">算了</button>' +
+      '<button class="btnDanger" onclick="doDeleteWheel(\'' + id + '\')">删除</button>' +
+    '</div>'
+  );
+}
+
+function doDeleteWheel(id){
+  var out = [];
+  for(var i=0;i<S.wheels.length;i++){
+    if(S.wheels[i].id !== id) out.push(S.wheels[i]);
+  }
+  S.wheels = out;
+  if(S.activeId === id) S.activeId = S.wheels[0].id;
+  save();
+  closeSheet();
+  rot = 0;
+  cv.style.transition = 'none';
+  cv.style.transform = 'rotate(0deg)';
+  renderAll();
+  setTimeout(fitWheel, 0);
+}
+
+/* ---------------- 备份 ---------------- */
+function exportBak(){
+  var json = JSON.stringify(S, null, 2);
+  var d = new Date();
+  var name = '转盘备份-' + d.getFullYear() + ('0'+(d.getMonth()+1)).slice(-2) + ('0'+d.getDate()).slice(-2) + '.json';
+
+  if(window.AndroidNative && AndroidNative.saveFile){
+    var b64 = btoa(unescape(encodeURIComponent(json)));
+    var r = AndroidNative.saveFile(name, 'application/json', b64);
+    if(r !== 'ok') toast('保存失败：' + r);
+  } else {
+    var a = document.createElement('a');
+    a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(json);
+    a.download = name;
+    a.click();
+  }
+}
+
+function importBak(){
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.json,application/json';
+  inp.onchange = function(){
+    var f = inp.files && inp.files[0];
+    if(!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try {
+        var d = JSON.parse(rd.result);
+        if(!d || !d.wheels || !d.wheels.length) throw new Error('bad');
+        if(!confirm('导入会覆盖现在的所有转盘，确定吗？')) return;
+        S = d;
+        var ok = false;
+        for(var i=0;i<S.wheels.length;i++) if(S.wheels[i].id === S.activeId) ok = true;
+        if(!ok) S.activeId = S.wheels[0].id;
+        save();
+        rot = 0;
+        cv.style.transition = 'none';
+        cv.style.transform = 'rotate(0deg)';
+        renderAll();
+        setTimeout(fitWheel, 0);
+        toast('导入成功');
+      } catch(e){
+        alert('这个文件读不出来，可能不是转盘的备份');
+      }
+    };
+    rd.readAsText(f);
+  };
+  inp.click();
+}
+
+/* ---------------- 安卓返回键 ---------------- */
+/* 先关弹层 → 再回转盘页 → 都没有才让系统退出 */
+window.__onBack = function(){
+  var mask = document.getElementById('mask');
+  if(mask && mask.classList.contains('on')){
+    closeSheet();
+    return true;
+  }
+  var onWheel = document.getElementById('vWheel').classList.contains('on');
+  if(!onWheel){
+    go('wheel');
+    return true;
+  }
+  return false;
+};
+
+/* ---------------- 启动 ---------------- */
+(function boot(){
+  cv = document.getElementById('cv');
+  ctx = cv.getContext('2d');
+  wheelWrap = document.getElementById('wheelWrap');
+
+  S = load();
+  var found = false;
+  for(var i=0;i<S.wheels.length;i++) if(S.wheels[i].id === S.activeId) found = true;
+  if(!found) S.activeId = S.wheels[0].id;
+
+  document.getElementById('spinBtn').addEventListener('click', spin);
+  cv.addEventListener('click', spin);
+  document.getElementById('btnOpts').addEventListener('click', function(){ go('opts'); });
+  document.getElementById('btnWheels').addEventListener('click', function(){ go('wheels'); });
+  document.getElementById('topTitle').addEventListener('click', function(){ go('wheels'); });
+
+  renderAll();
+  setTimeout(fitWheel, 30);
+  setTimeout(fitWheel, 260);
+
+  window.addEventListener('resize', function(){ setTimeout(fitWheel, 60); });
+  window.addEventListener('orientationchange', function(){ setTimeout(fitWheel, 260); });
+})();
+</script>
+</body>
+</html>
