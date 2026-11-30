@@ -34,7 +34,7 @@ html,body{height:100%;margin:0;}
 body{
   display:flex;flex-direction:column;
   background:var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  font-family:"MiSans","HarmonyOS Sans SC","Source Han Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",SimHei,sans-serif;
   overflow:hidden;
   -webkit-user-select:none;user-select:none;
 }
@@ -241,7 +241,7 @@ ul.list li.row:active{background:var(--bg);}
 /* 结果 */
 .res{text-align:center;padding:8px 0 4px;}
 .resEmoji{font-size:54px;line-height:1.15;}
-.resText{font-size:26px;font-weight:600;margin-top:6px;word-break:break-all;}
+.resText{font-size:26px;font-weight:700;margin-top:6px;word-break:break-all;}
 .resSub{font-size:13px;color:var(--sub);margin-top:8px;}
 
 /* emoji 网格 */
@@ -358,6 +358,9 @@ ul.list li.row:active{background:var(--bg);}
    ========================================================= */
 
 var KEY = 'wheel.v1';
+
+/* 黑体字体栈：安卓上按 MiSans / 思源黑体 / 系统黑体 逐级找，最后兜到 sans-serif */
+var FONT = '"MiSans","HarmonyOS Sans SC","Source Han Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",SimHei,sans-serif';
 
 /* 调色板：新增选项时按顺序取一个还没被用的颜色 */
 var PALETTE = [
@@ -520,11 +523,11 @@ function drawWheel(){
     ctx.fillStyle = 'rgba(125,133,148,.18)';
     ctx.fill();
     ctx.fillStyle = 'rgba(125,133,148,.9)';
-    ctx.font = '14px -apple-system,"PingFang SC",sans-serif';
+    ctx.font = '700 14px ' + FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('还没有选项', cx, cy - 8);
-    ctx.font = '12px -apple-system,"PingFang SC",sans-serif';
+    ctx.font = '500 12px ' + FONT;
     ctx.fillText('点右上角齿轮去添加', cx, cy + 14);
     return;
   }
@@ -606,7 +609,7 @@ function drawArcLabel(cx, cy, r, mid, label, baseFs, maxArc, fill){
 
   var fs = baseFs;
 
-  function setFont(sz){ ctx.font = '600 ' + sz.toFixed(2) + 'px -apple-system,"PingFang SC",sans-serif'; }
+  function setFont(sz){ ctx.font = (sz >= 11 ? 700 : 600) + ' ' + sz.toFixed(2) + 'px ' + FONT; }
   function widthsOf(arr){
     return arr.map(function(c){
       var w = ctx.measureText(c).width;
