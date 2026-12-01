@@ -257,18 +257,22 @@ ul.list li.row:active{background:var(--bg);}
 .emojiGrid button.on{background:rgba(37,99,235,.12);border-color:var(--primary);}
 .emojiGrid button.none{font-size:12px;color:var(--sub);}
 
-/* 颜色 */
-.colorRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+/* 颜色：8 列网格，36 色 + 1 个自定义 */
+.colorRow{
+  display:grid;grid-template-columns:repeat(8,1fr);
+  gap:9px 6px;align-items:center;justify-items:center;
+}
 .cdot{
-  width:32px;height:32px;border-radius:50%;
+  width:31px;height:31px;border-radius:50%;
   border:0;flex:0 0 auto;
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.10);
 }
 .cdot.on{outline:2px solid var(--text);outline-offset:2px;}
 .cst{
-  width:32px;height:32px;border-radius:50%;overflow:hidden;
-  border:.5px solid var(--line);position:relative;
+  width:31px;height:31px;border-radius:50%;overflow:hidden;
+  border:.5px dashed var(--line);position:relative;
   display:flex;align-items:center;justify-content:center;
-  font-size:15px;color:var(--sub);
+  font-size:16px;color:var(--sub);
 }
 .cst input{
   position:absolute;inset:-8px;width:60px;height:60px;
@@ -362,12 +366,35 @@ var KEY = 'wheel.v1';
 /* 黑体字体栈：安卓上按 MiSans / 思源黑体 / 系统黑体 逐级找，最后兜到 sans-serif */
 var FONT = '"MiSans","HarmonyOS Sans SC","Source Han Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",SimHei,sans-serif';
 
-/* 调色板：新增选项时按顺序取一个还没被用的颜色 */
+/* 调色板：36 色，按色相排成 6 行（红橙 / 黄绿 / 青蓝 / 紫粉 / 深色 / 浅色）
+   新增选项时按顺序取色；原有的 16 色全部保留，老数据的颜色仍能对上高亮 */
 var PALETTE = [
+  /* 红 · 橙 · 黄 */
+  '#ef4444','#f43f5e','#f97316','#fb923c','#f59e0b','#fbbf24',
+  /* 黄绿 · 绿 · 青 */
+  '#eab308','#a3e635','#84cc16','#22c55e','#10b981','#14b8a6',
+  /* 天蓝 · 蓝 · 靛 */
+  '#06b6d4','#0ea5e9','#3b82f6','#2563eb','#6366f1','#4f46e5',
+  /* 紫 · 品红 · 粉 */
+  '#8b5cf6','#a855f7','#c026d3','#d946ef','#ec4899','#f472b6',
+  /* 深色：适合大色块、字压得住 */
+  '#b91c1c','#c2410c','#a16207','#4d7c0f','#0f766e','#1e40af',
+  /* 浅色：柔和，适合底色 */
+  '#fca5a5','#fdba74','#fde047','#86efac','#7dd3fc','#c4b5fd'
+];
+
+/* 自动配色的取色顺序：跟 PALETTE 内容一样，只是打乱了顺序，
+   让相邻选项的颜色在色相上跳开，不会一片红橙挤在一起 */
+var PALETTE_AUTO = [
   '#3b82f6','#f59e0b','#10b981','#8b5cf6',
   '#ef4444','#06b6d4','#ec4899','#84cc16',
   '#f97316','#6366f1','#14b8a6','#a855f7',
-  '#eab308','#0ea5e9','#f43f5e','#22c55e'
+  '#eab308','#0ea5e9','#f43f5e','#22c55e',
+  '#2563eb','#c026d3','#fbbf24','#4f46e5',
+  '#fb923c','#d946ef','#a3e635','#b91c1c',
+  '#7dd3fc','#f472b6','#4d7c0f','#c2410c',
+  '#0f766e','#1e40af','#a16207','#fca5a5',
+  '#fdba74','#fde047','#86efac','#c4b5fd'
 ];
 
 /* emoji 池 */
@@ -425,7 +452,7 @@ function freshOpt(text, emoji, idx){
     id: nid(),
     text: text,
     emoji: emoji || '',
-    color: PALETTE[idx % PALETTE.length]
+    color: PALETTE_AUTO[idx % PALETTE_AUTO.length]
   };
 }
 
@@ -483,10 +510,10 @@ function curWheel(){
 function nextColor(w){
   var used = {};
   w.opts.forEach(function(o){ used[o.color] = 1; });
-  for(var i=0;i<PALETTE.length;i++){
-    if(!used[PALETTE[i]]) return PALETTE[i];
+  for(var i=0;i<PALETTE_AUTO.length;i++){
+    if(!used[PALETTE_AUTO[i]]) return PALETTE_AUTO[i];
   }
-  return PALETTE[w.opts.length % PALETTE.length];
+  return PALETTE_AUTO[w.opts.length % PALETTE_AUTO.length];
 }
 
 /* ---------------- 转盘绘制 ---------------- */
@@ -898,9 +925,9 @@ function drawEditSheet(){
       em +
     '</div>' +
 
-    '<div class="shLabel">扇区颜色</div>' +
+    '<div class="shLabel">扇区颜色 · 36 色，最后一格可自选</div>' +
     '<div class="colorRow">' + cl +
-      '<label class="cst" title="自定义颜色"><span>＋</span>' +
+      '<label class="cst" title="自定义颜色（取色器）"><span>＋</span>' +
         '<input type="color" value="' + esc(editing.color) + '" onchange="pickColor(this.value)">' +
       '</label>' +
     '</div>' +
