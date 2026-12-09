@@ -407,7 +407,10 @@ var EMOJIS = [
 ];
 
 var S = null;
-var rot = 0;            // 转盘累计旋转角度（度）
+/* 转盘当前转角（度），直接画进 canvas —— 不再用 CSS 旋转，
+   这样停下时文字永远是正的，不会跟着盘一起歪掉 */
+var rot = 0;
+var labelAlpha = 1;     // 转动时文字淡一点，慢下来再变清楚
 var spinning = false;
 var editing = null;     // 正在编辑的选项 {id,text,emoji,color}
 var DPR = Math.min(window.devicePixelRatio || 1, 3);
@@ -561,9 +564,10 @@ function drawWheel(){
 
   var n = opts.length;
   var seg = Math.PI * 2 / n;
+  var rad = rot * Math.PI / 180;      // 整个盘的转角
 
   for(var i = 0; i < n; i++){
-    var a0 = -Math.PI / 2 + i * seg;
+    var a0 = -Math.PI / 2 + i * seg + rad;
     var a1 = a0 + seg;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
@@ -576,19 +580,20 @@ function drawWheel(){
     ctx.stroke();
   }
 
-  /* 扇区文字：每个字都保持正立，沿圆弧一个个摆开
-     —— 中文如果跟着半径旋转会侧躺，竖着摞也难看，这样最清楚 */
+  /* 扇区文字：整串水平摆，永远正着看
+     位置跟着扇区转，但字不跟着转，所以停下来也不会歪、不会倒 */
   /* 选项少时文字往里靠，选项多时往外铺，避免 2、3 项时字贴到盘边 */
   var spread = Math.min(1, Math.max(0, (n - 2) / 8));
   var rMid = R * (0.50 + 0.26 * spread);
-  var arcW = seg * rMid;                   // 扇区在文字那一圈的宽度
-  if(arcW > 14){
+  var chordW = 2 * rMid * Math.sin(seg / 2);   // 该半径处扇区的宽度
+  if(chordW > 16){
     var baseFs = Math.min(16, Math.max(10, R * 0.082));
     if(n <= 4) baseFs = Math.min(18, baseFs + 2);
+    var maxW = Math.min(R * 1.5, chordW * 0.86);
     for(var j = 0; j < n; j++){
-      var mid = -Math.PI / 2 + (j + 0.5) * seg;
+      var mid = -Math.PI / 2 + (j + 0.5) * seg + rad;
       var label = (opts[j].emoji ? opts[j].emoji + ' ' : '') + opts[j].text;
-      drawArcLabel(cx, cy, rMid, mid, label, baseFs, arcW * 0.94, inkOf(opts[j].color));
+      drawLabel(cx, cy, rMid, mid, label, baseFs, maxW, inkOf(opts[j].color), labelAlpha);
     }
   }
 
@@ -629,69 +634,79 @@ function isEmojiUnit(u){
          (cp >= 0x2190 && cp <= 0x21FF);
 }
 
-/* 把一串字沿圆弧一个个摆开，每个字都保持正立（中文这样最好认） */
-function drawArcLabel(cx, cy, r, mid, label, baseFs, maxArc, fill){
-  var chars = splitUnits(label);
-  if(!chars.length) return;
+/* 扇区文字：一整串水平摆放、不旋转，放在扇区中线上
+   转盘转到任何角度，字都是正的（中文这样最好认）
+   一行放不下就先缩字，再折两行，实在不行才截断 */
+function drawLabel(cx, cy, r, mid, label, baseFs, maxW, fill, alpha){
+  if(!label) return;
 
   var fs = baseFs;
-
   function setFont(sz){ ctx.font = (sz >= 11 ? 700 : 600) + ' ' + sz.toFixed(2) + 'px ' + FONT; }
-  function widthsOf(arr){
-    return arr.map(function(c){
-      var w = ctx.measureText(c).width;
-      if(isEmojiUnit(c)) w = Math.max(w, fs * 1.2);
-      return w;
-    });
+  function widthOf(s){
+    setFont(fs);
+    var w = ctx.measureText(s).width;
+    if(isEmojiUnit(s)) w = Math.max(w, fs * 1.2);
+    return w;
   }
-  function sumOf(arr){ var s = 0; for(var i=0;i<arr.length;i++) s += arr[i]; return s; }
 
-  setFont(fs);
-  var widths = widthsOf(chars);
-  var total = sumOf(widths);
+  var w = widthOf(label);
 
   /* 太长：先整体缩小 */
-  if(total > maxArc){
-    fs = Math.max(8.5, fs * maxArc / total);
-    setFont(fs);
-    widths = widthsOf(chars);
-    total = sumOf(widths);
+  if(w > maxW){
+    fs = Math.max(9, fs * maxW / w);
+    w = widthOf(label);
   }
 
-  /* 缩到最小还放不下：截断 + 省略号 */
-  if(total > maxArc){
-    var keep = [], wsum = 0;
-    for(var i2 = 0; i2 < chars.length; i2++){
-      if(wsum + widths[i2] > maxArc * 0.84) break;
-      keep.push(chars[i2]);
-      wsum += widths[i2];
+  /* 还是放不下：折成两行（开头的 emoji 跟着第一行，不参与断句） */
+  var lines = [label];
+  if(w > maxW){
+    var units = splitUnits(label), p = 0;
+    while(p < units.length && (isEmojiUnit(units[p]) || units[p] === ' ')) p++;
+    var prefix = units.slice(0, p).join('');
+    var body = units.slice(p);
+    if(body.length >= 5){
+      var bestK = 1, bestScore = Infinity;
+      for(var k = 2; k < body.length - 1; k++){
+        var wa = widthOf(body.slice(0, k).join(''));
+        var wb = widthOf(body.slice(k).join(''));
+        /* 中文多双字词，断在偶数位通常不会把词劈开，给奇数位加一点罚分 */
+        var score = Math.max(wa, wb) + (k % 2 ? fs * 0.9 : 0);
+        if(score < bestScore){ bestScore = score; bestK = k; }
+      }
+      lines = [prefix + body.slice(0, bestK).join(''), body.slice(bestK).join('')];
+      var mw = Math.max(widthOf(lines[0]), widthOf(lines[1]));
+      if(mw > maxW){
+        fs = Math.max(9, fs * maxW / mw);
+      }
     }
-    if(!keep.length) keep.push(chars[0]);
-    keep.push('…');
-    chars = keep;
-    widths = widthsOf(chars);
-    total = sumOf(widths);
   }
 
+  /* 每行还超长：截断 + 省略号 */
+  for(var i = 0; i < lines.length; i++){
+    if(widthOf(lines[i]) <= maxW) continue;
+    var cs = splitUnits(lines[i]), keep = '', acc = 0;
+    for(var j = 0; j < cs.length; j++){
+      var cw = widthOf(cs[j]);
+      if(acc + cw > maxW * 0.86) break;
+      keep += cs[j];
+      acc += cw;
+    }
+    lines[i] = (keep || cs[0] || '') + '…';
+  }
+
+  ctx.globalAlpha = (alpha === undefined || alpha === null) ? 1 : alpha;
   ctx.fillStyle = fill;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  /* 决定往哪边排字：让字从左往右读（竖排时从上往下读），
-     否则左半边、下半边的字会反过来 */
-  var dx = -Math.sin(mid);
-  var forward;
-  if(Math.abs(dx) < 1e-6) forward = Math.cos(mid) > 0;
-  else forward = dx > 0;
-  var step = forward ? 1 : -1;
-
-  var a = mid - step * (total / 2) / r;
-  for(var i3 = 0; i3 < chars.length; i3++){
-    var cw = widths[i3];
-    var ac = a + step * (cw / 2) / r;
-    ctx.fillText(chars[i3], cx + Math.cos(ac) * r, cy + Math.sin(ac) * r);
-    a += step * cw / r;
+  var px = cx + Math.cos(mid) * r;
+  var py = cy + Math.sin(mid) * r;
+  var lh = fs * 1.16;
+  var y0 = py - (lines.length - 1) * lh / 2;
+  for(var n2 = 0; n2 < lines.length; n2++){
+    ctx.fillText(lines[n2], px, y0 + n2 * lh);
   }
+  ctx.globalAlpha = 1;
 }
 
 /* ---------------- 转动 ---------------- */
@@ -714,26 +729,43 @@ function spin(){
   document.getElementById('spinBtn').disabled = true;
 
   var segDeg = 360 / n;
-  /* 先定结果，再算要转到哪：扇区 i 的中心要停在顶部指针（0°）处 */
+  /* 先定结果，再算要转到哪：扇区 i 的中心要停在顶部指针（-90°）处 */
   var idx = Math.floor(Math.random() * n);
   var jitter = (Math.random() - 0.5) * segDeg * 0.7;
-  var target = -(idx + 0.5) * segDeg + jitter;
+  var midDeg = -90 + (idx + 0.5) * segDeg;        // 不转时这个扇区中心的角度
+  var wantDeg = -90 - midDeg + jitter;            // 转到哪，它的中心才落到指针下
 
-  var delta = ((target - rot) % 360 + 360) % 360;
+  var delta = ((wantDeg - rot) % 360 + 360) % 360;
   delta += 360 * (5 + Math.floor(Math.random() * 2));   // 多转几圈才有感觉
-  rot += delta;
 
-  cv.style.transition = 'transform 4.1s cubic-bezier(.14,.86,.18,1)';
-  cv.style.transform = 'rotate(' + rot + 'deg)';
-
+  var fromDeg = rot, toDeg = rot + delta;
+  var dur = 4100;
+  var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
   var wid = w.id;
-  setTimeout(function(){
+
+  /* 自己逐帧转（不再用 CSS rotate）：扇区转，文字只跟着挪位置、始终保持水平 */
+  function frame(now){
+    var p = Math.min(1, (now - t0) / dur);
+    var e = 1 - Math.pow(1 - p, 4);               // 先快后慢，末尾稳稳停住
+    rot = fromDeg + (toDeg - fromDeg) * e;
+
+    /* 转得快时文字淡一点，快停下时再亮回来，避免糊成一圈 */
+    labelAlpha = p < 0.72 ? 0.3 : 0.3 + 0.7 * Math.min(1, (p - 0.72) / 0.28);
+    drawWheel();
+
+    if(p < 1){ requestAnimationFrame(frame); return; }
+
+    rot = ((toDeg % 360) + 360) % 360;            // 归一到 0–360，数字不会越滚越大
+    labelAlpha = 1;
+    drawWheel();
+
     spinning = false;
     document.getElementById('spinBtn').disabled = false;
     if(S.activeId !== wid) return;      /* 中途换盘了，这次结果作废 */
     if(!w.opts[idx]) return;            /* 选项被改过，索引可能已经不存在 */
     showResult(w, w.opts[idx]);
-  }, 4180);
+  }
+  requestAnimationFrame(frame);
 }
 
 /* 结果文字用扇区色，但太浅的颜色要压深一点，白底上才看得清 */
@@ -867,8 +899,6 @@ function switchWheel(id, back){
   S.activeId = id;
   save();
   rot = 0;
-  cv.style.transition = 'none';
-  cv.style.transform = 'rotate(0deg)';
   renderAll();
   if(back) go('wheel');
   setTimeout(fitWheel, 0);
@@ -1056,8 +1086,6 @@ function saveWheel(id){
     S.wheels.push(w);
     S.activeId = w.id;
     rot = 0;
-    cv.style.transition = 'none';
-    cv.style.transform = 'rotate(0deg)';
   }
   save();
   closeSheet();
@@ -1093,8 +1121,6 @@ function doDeleteWheel(id){
   save();
   closeSheet();
   rot = 0;
-  cv.style.transition = 'none';
-  cv.style.transform = 'rotate(0deg)';
   renderAll();
   setTimeout(fitWheel, 0);
 }
@@ -1136,8 +1162,6 @@ function importBak(){
         if(!ok) S.activeId = S.wheels[0].id;
         save();
         rot = 0;
-        cv.style.transition = 'none';
-        cv.style.transform = 'rotate(0deg)';
         renderAll();
         setTimeout(fitWheel, 0);
         toast('导入成功');
